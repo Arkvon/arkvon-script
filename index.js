@@ -220,7 +220,15 @@
   function extractAttributionFromUrl() {
     try {
       const params = new URLSearchParams(window.location.search);
-      const referralCode = params.get("ref") || params.get("arkvon") || params.get("aff");
+      // `via` (Rewardful, Affonso) and `atp` (Affonso) keep the links
+      // affiliates shared before their program moved to Arkvon working:
+      // their codes come over with them.
+      const referralCode =
+        params.get("ref") ||
+        params.get("arkvon") ||
+        params.get("aff") ||
+        params.get("via") ||
+        params.get("atp");
       const clickId = params.get("click_id") || null;
       const trk = params.get("trk") || null;
       return referralCode ? { referralCode: referralCode.trim(), clickId, trk } : null;

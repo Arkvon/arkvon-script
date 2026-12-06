@@ -37,7 +37,9 @@ Enable debug logging during development (add **before** the script tag):
 
 ## Referral Parameters Detected
 
-`ref` (primary), `arkvon`, `aff`
+`ref` (primary), `arkvon`, `aff`, then `via` and `atp`, in that order.
+
+`via` (Rewardful, Affonso) and `atp` (Affonso) are there for programs the Arkvon team moved from those tools: the affiliates keep their codes, so the links they shared before the move (`?via=sam`) still store `sam`. Tolt's default is already `ref`. Like a bare `?ref=`, these links don't go through Arkvon's click redirect, so they record no click and carry no `trk`: they count only when nothing is stored yet, and a sale is credited to the code. Only the query string is read, not `#via=`.
 
 The `click_id` and `trk` (signed cross-domain tracking token) parameters are also captured and stored alongside the referral code.
 
