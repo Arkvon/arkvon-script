@@ -1,5 +1,5 @@
 /**
- * Arkvon Tracking Script v2.1
+ * Arkvon Tracking Script v2.2
  *
  * Install on any merchant website:
  *   <script data-arkvon="your-campaign-slug" src="https://cdn.arkvon.com/track.js" async></script>
@@ -420,9 +420,68 @@
       .forEach((a) => tagPaymentLink(a, code));
   }
 
-  function setupStripeCheckouts() {
-    if (!stripeSafe(window.arkvon_referral)) return;
+  // ---------------------------------------------------------------------------
+  // Dodo Payments payment links
+  // ---------------------------------------------------------------------------
+  // Dodo copies a payment link's `metadata_<key>` query parameters onto the
+  // payment and its subscription, where Arkvon reads `affiliateCode` and
+  // `arkvon_trk` as it does from a checkout session's metadata. The script
+  // adds both to links to checkout.dodopayments.com/buy/… (and
+  // test.checkout.dodopayments.com in test mode), so a site built with
+  // payment links needs no code. Checkout session URLs (/session/…) are left
+  // alone: the merchant's server sets their metadata. So is a link that
+  // already has a metadata_affiliateCode the merchant set.
+
+  const DODO_HOSTS = ["checkout.dodopayments.com", "test.checkout.dodopayments.com"];
+
+  function dodoSafe(value) {
+    return typeof value === "string" && value.length > 0 && value.length <= 500;
+  }
+
+  function storedTrk() {
+    const data = window.arkvon_data;
+    return data && typeof data === "object" ? data.trk : null;
+  }
+
+  function tagDodoLink(a, code, trk) {
+    try {
+      const url = new URL(a.href, window.location.href);
+      if (DODO_HOSTS.indexOf(url.hostname) === -1) return;
+      if (!/^\/buy(\/|$)/.test(url.pathname)) return;
+      if (url.searchParams.has("metadata_affiliateCode")) return;
+      url.searchParams.set("metadata_affiliateCode", code);
+      if (dodoSafe(trk) && !url.searchParams.has("metadata_arkvon_trk")) {
+        url.searchParams.set("metadata_arkvon_trk", trk);
+      }
+      a.href = url.toString();
+      log("Added the referral to a Dodo payment link");
+    } catch {
+      // not a URL we can rewrite
+    }
+  }
+
+  function tagDodoLinks() {
+    const code = window.arkvon_referral;
+    if (!dodoSafe(code)) return;
+    const trk = storedTrk();
+    document
+      .querySelectorAll('a[href*="checkout.dodopayments.com"]')
+      .forEach((a) => tagDodoLink(a, code, trk));
+  }
+
+  // ---------------------------------------------------------------------------
+  // Tagging checkouts on load, as the page changes, and on click
+  // ---------------------------------------------------------------------------
+
+  function tagCheckouts() {
     tagStripeCheckouts();
+    tagDodoLinks();
+  }
+
+  function setupCheckoutLinks() {
+    const code = window.arkvon_referral;
+    if (!stripeSafe(code) && !dodoSafe(code)) return;
+    tagCheckouts();
 
     // Elements added later (single-page apps, lazy sections).
     if (typeof MutationObserver !== "undefined") {
@@ -432,7 +491,7 @@
         queued = true;
         setTimeout(() => {
           queued = false;
-          tagStripeCheckouts();
+          tagCheckouts();
         }, 50);
       }).observe(document.documentElement, { childList: true, subtree: true });
     }
@@ -442,9 +501,10 @@
       "click",
       (e) => {
         const a = e.target && e.target.closest && e.target.closest("a[href]");
-        if (a && stripeSafe(window.arkvon_referral)) {
-          tagPaymentLink(a, window.arkvon_referral);
-        }
+        if (!a) return;
+        const code = window.arkvon_referral;
+        if (stripeSafe(code)) tagPaymentLink(a, code);
+        if (dodoSafe(code)) tagDodoLink(a, code, storedTrk());
       },
       true
     );
@@ -673,8 +733,9 @@
       // 9. Auto form tracking
       setupFormTracking();
 
-      // 10. The referral on Stripe Pricing Tables, Buy Buttons and Payment Links
-      setupStripeCheckouts();
+      // 10. The referral on Stripe Pricing Tables, Buy Buttons and Payment
+      //     Links, and on Dodo Payments payment links
+      setupCheckoutLinks();
 
       document.dispatchEvent(new CustomEvent("arkvonReady", { detail: { campaignSlug } }));
       document.dispatchEvent(new Event("arkvonScriptLoaded"));
