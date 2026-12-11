@@ -1,4 +1,4 @@
-# Arkvon Tracking Script v2.1
+# Arkvon Tracking Script v2.2
 
 Lightweight JavaScript snippet merchants embed on their websites to capture affiliate attribution and lead events.
 
@@ -32,7 +32,7 @@ Enable debug logging during development (add **before** the script tag):
 6. On subsequent page loads, loads attribution from cookies if URL params are absent.
 7. Sets up auto form tracking for forms opted in via `data-arkvon-track-form`, `[data-arkvon-submit]`, or the legacy `#submit-btn` ID.
 8. Sends any signups queued before it was ready (by the pre-load line, or while it was starting up), then replaces the queueing function with the live one.
-9. Adds the referral to Stripe Pricing Tables, Buy Buttons and buy.stripe.com Payment Links on the page, now and as they're added (see Stripe No-Code Checkouts).
+9. Adds the referral to Stripe Pricing Tables, Buy Buttons and buy.stripe.com Payment Links, and to Dodo Payments payment links, on the page, now and as they're added (see Stripe No-Code Checkouts and Dodo Payments Payment Links).
 10. Dispatches `arkvonReady` and `arkvonScriptLoaded` events.
 
 ## Referral Parameters Detected
@@ -184,6 +184,17 @@ Stripe Pricing Tables, Buy Buttons and Payment Links can't carry metadata. Strip
 
 Payment Links on a merchant's own domain aren't recognised: add `client_reference_id` to those yourself.
 
+## Dodo Payments Payment Links
+
+Dodo copies a payment link's `metadata_<key>` query parameters onto the payment and its subscription, where Arkvon reads `affiliateCode` and `arkvon_trk` (the same keys as Stripe metadata). When a referral is stored, the script adds both to links on the page:
+
+- Links to `checkout.dodopayments.com/buy/…`, and `test.checkout.dodopayments.com/buy/…` in test mode: adds `metadata_affiliateCode` and, when one is stored, `metadata_arkvon_trk`. On load, for links added later (a `MutationObserver`), and on click.
+- Checkout session URLs (`/session/…`) are left alone: the merchant's server sets their metadata (see Cross-Domain Tracking).
+- Never replaces a `metadata_affiliateCode` the merchant set.
+- Renewals need nothing: Arkvon credits them to whoever was credited for the subscription's first payment.
+
+A visitor can edit the link's `metadata_affiliateCode`; the signed `metadata_arkvon_trk` decides who is credited, as with Stripe metadata.
+
 ## Test Your Setup
 
 "Test your setup" on Arkvon → Integrations opens the merchant's site with `?arkvon_test=<id>` (a one-time id, valid 30 minutes). While it runs in that browser:
@@ -260,7 +271,7 @@ await fetch('/api/checkout', {
 });
 ```
 
-On the server, put them in the metadata of what you create in Stripe, as `affiliateCode` and `arkvon_trk`:
+On the server, put them in the metadata of what you create in Stripe (or of a Dodo Payments checkout session), as `affiliateCode` and `arkvon_trk`:
 
 ```javascript
 // Only set keys that have a value.
